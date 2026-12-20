@@ -1,0 +1,247 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPairingCode(code) {
+      return code is string && code.matches('^[0-9]{12}$');
+    }
+
+    function isOptionalCode(code) {
+      return code is string && (code == '' || code.matches('^[0-9]{12}$'));
+    }
+
+    // --- Entity Validators ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.username is string && data.username.size() >= 3 && data.username.size() <= 32 &&
+        data.username.matches('^[a-z0-9_\\.]+$') &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.passwordHash is string && data.passwordHash.size() >= 20 && data.passwordHash.size() <= 160 &&
+        data.passwordSalt is string && data.passwordSalt.size() >= 12 && data.passwordSalt.size() <= 80 &&
+        data.role in ['UNSET', 'PARENT', 'CHILD'] &&
+        isOptionalCode(data.activeChildCode) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidActivityLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isOptionalCode(data.deviceCode) &&
+        data.eventType in ['PAIRING', 'SCREEN_LIMIT', 'CAMERA_FLASH', 'TTS', 'AUDIO_RECORD', 'LOCATION', 'LOCK', 'UNLOCK'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.detail is string && data.detail.size() <= 300 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDevice(data) {
+      return data.childUid is string && data.childUid.size() >= 1 && data.childUid.size() <= 128 &&
+        data.parentUid is string && data.parentUid.size() <= 128 &&
+        data.paired is bool &&
+        data.childName is string && data.childName.size() >= 1 && data.childName.size() <= 40 &&
+        data.dailyLimitMinutes is int && data.dailyLimitMinutes >= 15 && data.dailyLimitMinutes <= 720 &&
+        data.usedMinutesToday is int && data.usedMinutesToday >= 0 && data.usedMinutesToday <= 1440 &&
+        data.screenLocked is bool &&
+        data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+        data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+        data.locationAccuracy is number && data.locationAccuracy >= 0 && data.locationAccuracy <= 50000 &&
+        (!('locationUpdatedAt' in data) || (data.locationUpdatedAt is timestamp && data.locationUpdatedAt <= request.time)) &&
+        data.lightLux is number && data.lightLux >= 0 && data.lightLux <= 200000 &&
+        data.flashEnabled is bool &&
+        data.flashAutoMode is bool &&
+        data.cameraFacing in ['BACK', 'FRONT'] &&
+        data.cameraActive is bool &&
+        data.audioRecording is bool &&
+        data.audioDurationSec is int && data.audioDurationSec >= 0 && data.audioDurationSec <= 86400 &&
+        data.lastAudioLevelDb is number && data.lastAudioLevelDb >= -120 && data.lastAudioLevelDb <= 140 &&
+        data.pendingTtsMessage is string && data.pendingTtsMessage.size() <= 300 &&
+        data.pendingTtsNonce is int && data.pendingTtsNonce >= 0 &&
+        data.pendingCameraSnapshot is bool &&
+        data.pendingSnapshotNonce is int && data.pendingSnapshotNonce >= 0 &&
+        data.snapshotBase64 is string && data.snapshotBase64.size() <= 120000 &&
+        data.snapshotFacing in ['BACK', 'FRONT'] &&
+        data.snapshotFlashUsed is bool &&
+        data.snapshotLux is number && data.snapshotLux >= 0 && data.snapshotLux <= 200000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'username', 'displayName', 'passwordHash', 'passwordSalt',
+          'role', 'activeChildCode', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'username', 'displayName', 'passwordHash', 'passwordSalt',
+          'role', 'activeChildCode', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidUserProfile(incoming()) &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'role', 'activeChildCode', 'passwordHash', 'passwordSalt', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // Subcollection: /users/{userId}/logs/{logId}
+      match /logs/{logId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(logId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(logId) &&
+          request.auth.uid == userId &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll([
+            'userId', 'deviceCode', 'eventType', 'title', 'detail', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'deviceCode', 'eventType', 'title', 'detail', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidActivityLog(incoming());
+
+        allow update: if isSignedIn() &&
+          isValidActivityLog(incoming()) &&
+          isValidId(userId) &&
+          isValidId(logId) &&
+          request.auth.uid == userId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'detail', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(logId) && request.auth.uid == userId;
+      }
+    }
+
+    // --- Collection: /devices/{pairingCode} ---
+    match /devices/{pairingCode} {
+      // Single-doc get allowed for owner (child/parent) or when code is currently unpaired (for pairing handshake)
+      allow get: if isSignedIn() &&
+        isValidPairingCode(pairingCode) &&
+        (existing().childUid == request.auth.uid ||
+         existing().parentUid == request.auth.uid ||
+         existing().paired == false);
+
+      // List queries strictly scoped to caller's paired/owned devices
+      allow list: if isSignedIn() &&
+        (resource.data.childUid == request.auth.uid || resource.data.parentUid == request.auth.uid);
+
+      // Child device creates its 12-digit pairing slot (initially unpaired)
+      allow create: if isSignedIn() &&
+        isValidPairingCode(pairingCode) &&
+        incoming().childUid == request.auth.uid &&
+        incoming().parentUid == '' &&
+        incoming().paired == false &&
+        incoming().keys().hasAll([
+          'childUid', 'parentUid', 'paired', 'childName',
+          'dailyLimitMinutes', 'usedMinutesToday', 'screenLocked',
+          'latitude', 'longitude', 'locationAccuracy',
+          'lightLux', 'flashEnabled', 'flashAutoMode', 'cameraFacing', 'cameraActive',
+          'audioRecording', 'audioDurationSec', 'lastAudioLevelDb',
+          'pendingTtsMessage', 'pendingTtsNonce',
+          'pendingCameraSnapshot', 'pendingSnapshotNonce',
+          'snapshotBase64', 'snapshotFacing', 'snapshotFlashUsed', 'snapshotLux',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'childUid', 'parentUid', 'paired', 'childName',
+          'dailyLimitMinutes', 'usedMinutesToday', 'screenLocked',
+          'latitude', 'longitude', 'locationAccuracy', 'locationUpdatedAt',
+          'lightLux', 'flashEnabled', 'flashAutoMode', 'cameraFacing', 'cameraActive',
+          'audioRecording', 'audioDurationSec', 'lastAudioLevelDb',
+          'pendingTtsMessage', 'pendingTtsNonce',
+          'pendingCameraSnapshot', 'pendingSnapshotNonce',
+          'snapshotBase64', 'snapshotFacing', 'snapshotFlashUsed', 'snapshotLux',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidDevice(incoming());
+
+      // Action-based update branches
+      allow update: if isSignedIn() &&
+        isValidDevice(incoming()) &&
+        isValidPairingCode(pairingCode) &&
+        incoming().childUid == existing().childUid &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Action 1: Parent claims an unpaired 12-digit pairing code
+          (existing().paired == false &&
+           existing().parentUid == '' &&
+           incoming().paired == true &&
+           incoming().parentUid == request.auth.uid &&
+           incoming().diff(existing()).affectedKeys().hasOnly([
+             'parentUid', 'paired', 'childName', 'updatedAt'
+           ])) ||
+
+          // Action 2: Child device reports telemetry, GPS, camera/flash snapshot, audio level, and acks
+          (existing().childUid == request.auth.uid &&
+           incoming().parentUid == existing().parentUid &&
+           incoming().paired == existing().paired &&
+           incoming().diff(existing()).affectedKeys().hasOnly([
+             'childName', 'usedMinutesToday',
+             'latitude', 'longitude', 'locationAccuracy', 'locationUpdatedAt',
+             'lightLux', 'flashEnabled', 'cameraFacing', 'cameraActive',
+             'audioRecording', 'audioDurationSec', 'lastAudioLevelDb',
+             'snapshotBase64', 'snapshotFacing', 'snapshotFlashUsed', 'snapshotLux',
+             'pendingTtsMessage', 'pendingCameraSnapshot',
+             'updatedAt'
+           ])) ||
+
+          // Action 3: Paired parent sends control commands (limits, lock, lens, auto-flash, TTS, snapshot, audio, unpair)
+          (existing().parentUid == request.auth.uid &&
+           (
+             (incoming().paired == existing().paired && incoming().parentUid == existing().parentUid) ||
+             (incoming().paired == false && incoming().parentUid == '')
+           ) &&
+           incoming().diff(existing()).affectedKeys().hasOnly([
+             'childName', 'dailyLimitMinutes', 'screenLocked',
+             'cameraFacing', 'cameraActive', 'flashAutoMode',
+             'pendingTtsMessage', 'pendingTtsNonce',
+             'pendingCameraSnapshot', 'pendingSnapshotNonce',
+             'audioRecording', 'paired', 'parentUid',
+             'updatedAt'
+           ]))
+        );
+
+      allow delete: if isSignedIn() &&
+        isValidPairingCode(pairingCode) &&
+        (existing().childUid == request.auth.uid || existing().parentUid == request.auth.uid);
+    }
+  }
+}

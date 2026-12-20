@@ -1,0 +1,6 @@
+{
+  "name": "shhsecret",
+  "description": "Aplikasi parental control untuk batas waktu layar, pemantauan lokasi, kamera dengan auto-flash, text-to-speech, dan rekam suara dengan pairing 12 digit.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

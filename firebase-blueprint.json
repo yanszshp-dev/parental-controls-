@@ -1,0 +1,280 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Parent or child app account profile with salted PBKDF2 username/password credentials scoped strictly to the Firebase Google Auth UID.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "username": {
+          "type": "string",
+          "description": "Unique lowercase login username (3-32 chars)."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in dashboard header (1-60 chars)."
+        },
+        "passwordHash": {
+          "type": "string",
+          "description": "Base64 PBKDF2WithHmacSHA256 hash of user password."
+        },
+        "passwordSalt": {
+          "type": "string",
+          "description": "Base64 CSPRNG salt used for password hashing."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["UNSET", "PARENT", "CHILD"],
+          "description": "Current active role on this account."
+        },
+        "activeChildCode": {
+          "type": "string",
+          "description": "Currently paired 12-digit device code or empty string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "username",
+        "displayName",
+        "passwordHash",
+        "passwordSalt",
+        "role",
+        "activeChildCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PairedDevice": {
+      "title": "PairedDevice",
+      "description": "Paired child device record keyed by its 12-digit numeric pairing code, syncing screen time limits, GPS location, camera auto-flash telemetry/snapshot, TTS messages, and audio recording state.",
+      "type": "object",
+      "properties": {
+        "childUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the child device owner."
+        },
+        "parentUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the paired parent, or empty when unpaired."
+        },
+        "paired": {
+          "type": "boolean",
+          "description": "True when claimed by a parent device."
+        },
+        "childName": {
+          "type": "string",
+          "description": "Label/name for the child device (1-40 chars)."
+        },
+        "dailyLimitMinutes": {
+          "type": "integer",
+          "description": "Daily screen time allowance in minutes (15-720)."
+        },
+        "usedMinutesToday": {
+          "type": "integer",
+          "description": "Tracked screen time usage today in minutes (0-1440)."
+        },
+        "screenLocked": {
+          "type": "boolean",
+          "description": "Remote lock state toggled by parent."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Last known GPS latitude (-90 to 90)."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Last known GPS longitude (-180 to 180)."
+        },
+        "locationAccuracy": {
+          "type": "number",
+          "description": "GPS accuracy radius in meters."
+        },
+        "locationUpdatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when location was last reported."
+        },
+        "lightLux": {
+          "type": "number",
+          "description": "Ambient light reading in lux."
+        },
+        "flashEnabled": {
+          "type": "boolean",
+          "description": "Whether torch or screen fill flash is currently active."
+        },
+        "flashAutoMode": {
+          "type": "boolean",
+          "description": "Automatically enable flash when environment is dark."
+        },
+        "cameraFacing": {
+          "type": "string",
+          "enum": ["BACK", "FRONT"],
+          "description": "Active camera lens facing direction."
+        },
+        "cameraActive": {
+          "type": "boolean",
+          "description": "Whether camera monitoring preview is active on child device."
+        },
+        "audioRecording": {
+          "type": "boolean",
+          "description": "Whether ambient audio recording is currently active."
+        },
+        "audioDurationSec": {
+          "type": "integer",
+          "description": "Elapsed seconds of current or last audio recording."
+        },
+        "lastAudioLevelDb": {
+          "type": "number",
+          "description": "Latest ambient audio loudness estimate in dB."
+        },
+        "pendingTtsMessage": {
+          "type": "string",
+          "description": "Text-to-speech message to be spoken aloud on child device."
+        },
+        "pendingTtsNonce": {
+          "type": "integer",
+          "description": "Monotonic counter triggering TTS playback on child device."
+        },
+        "pendingCameraSnapshot": {
+          "type": "boolean",
+          "description": "Flag requesting an immediate snapshot capture from child device."
+        },
+        "pendingSnapshotNonce": {
+          "type": "integer",
+          "description": "Monotonic counter triggering camera snapshot capture."
+        },
+        "snapshotBase64": {
+          "type": "string",
+          "description": "Compressed low-res JPEG snapshot encoded in Base64 (<=120KB)."
+        },
+        "snapshotFacing": {
+          "type": "string",
+          "enum": ["BACK", "FRONT"],
+          "description": "Camera lens used for the latest snapshot."
+        },
+        "snapshotFlashUsed": {
+          "type": "boolean",
+          "description": "Whether auto-flash or screen flash was used on the latest snapshot."
+        },
+        "snapshotLux": {
+          "type": "number",
+          "description": "Ambient lux reading at the time the snapshot was captured."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "childUid",
+        "parentUid",
+        "paired",
+        "childName",
+        "dailyLimitMinutes",
+        "usedMinutesToday",
+        "screenLocked",
+        "latitude",
+        "longitude",
+        "locationAccuracy",
+        "lightLux",
+        "flashEnabled",
+        "flashAutoMode",
+        "cameraFacing",
+        "cameraActive",
+        "audioRecording",
+        "audioDurationSec",
+        "lastAudioLevelDb",
+        "pendingTtsMessage",
+        "pendingTtsNonce",
+        "pendingCameraSnapshot",
+        "pendingSnapshotNonce",
+        "snapshotBase64",
+        "snapshotFacing",
+        "snapshotFlashUsed",
+        "snapshotLux",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Owner-scoped chronological log of parental monitoring events.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "deviceCode": {
+          "type": "string",
+          "description": "12-digit device pairing code associated with the event."
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["PAIRING", "SCREEN_LIMIT", "CAMERA_FLASH", "TTS", "AUDIO_RECORD", "LOCATION", "LOCK", "UNLOCK"],
+          "description": "Category of parental control event."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short event heading (1-100 chars)."
+        },
+        "detail": {
+          "type": "string",
+          "description": "Detailed description of the event (0-300 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "deviceCode",
+        "eventType",
+        "title",
+        "detail",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and salted username/password credentials per authenticated Google UID."
+    },
+    "/users/{userId}/logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Private activity logs per authenticated user."
+    },
+    "/devices/{pairingCode}": {
+      "schema": { "$ref": "#/entities/PairedDevice" },
+      "description": "Cross-device parental control state keyed by a 12-digit numeric pairing code."
+    }
+  }
+}

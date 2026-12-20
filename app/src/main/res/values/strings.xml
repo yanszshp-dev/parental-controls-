@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">shhsecret</string>
+    <string name="tagline">Lindungi Waktu, Lokasi &amp; Keamanan Anak</string>
+    <string name="sign_in_google">Masuk dengan Google</string>
+    <string name="cloud_auth_subtitle">Akun Google digunakan untuk sinkronisasi cloud aman antara perangkat orang tua dan anak.</string>
+    <string name="login_username_title">Login Akun shhsecret</string>
+    <string name="register_username_title">Buat Akun Orang Tua</string>
+    <string name="pairing_title">Pairing Kode 12 Digit</string>
+    <string name="mode_parent">Mode Orang Tua</string>
+    <string name="mode_child">Mode Anak</string>
+    <string name="tab_overview">Ringkasan</string>
+    <string name="tab_camera">Kamera</string>
+    <string name="tab_location">Lokasi</string>
+    <string name="tab_audio">Suara &amp; TTS</string>
+    <string name="tab_logs">Log</string>
+    <string name="unlock_parent_title">Verifikasi Orang Tua</string>
+    <string name="unlock_parent_desc">Masukkan username dan password orang tua untuk membuka kunci atau berpindah mode.</string>
+    <string name="accessibility_service_label">shhsecret — Pemantau Waktu Layar</string>
+    <string name="accessibility_service_description">Membantu memantau nama aplikasi yang sedang aktif untuk menghitung batas waktu layar anak secara lokal tanpa membaca isi layar, pesan, atau kata sandi.</string>
+</resources>
